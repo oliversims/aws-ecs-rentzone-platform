@@ -1,15 +1,8 @@
 <h1 align="center">Rentzone on AWS — GitHub Actions, Terraform, ECS Fargate</h1>
 
-> [!IMPORTANT]
-> This repository is the write-up and the screenshots. The Terraform, the Laravel application, and the workflows stay in a private repository.
-
 <p align="center">
   <img src="docs/evidence/aws-main-logo-2025-orange-arrow-icon-1.png" alt="AWS" width="160">
 </p>
-
-A vehicle-rental application on AWS. Terraform builds a two-AZ VPC. ECS Fargate runs behind an Application Load Balancer. Two GitHub Actions workflows gate delivery. TLS terminates on the load balancer. The tasks and RDS MySQL have no public address. Users reach the application only through the load balancer.
-
-Infrastructure is applied locally. GitHub Actions never plans or applies Terraform. The pipeline reads remote state, builds and scans the image, runs Flyway when SQL changes, and rolls the Fargate service.
 
 <p align="center">
   <a href="https://aws.amazon.com/"><img src="https://img.shields.io/badge/AWS-us--east--1-232F3E?logo=amazonwebservices&logoColor=white" alt="AWS us-east-1" height="80"></a>
@@ -18,6 +11,13 @@ Infrastructure is applied locally. GitHub Actions never plans or applies Terrafo
   <a href="https://aws.amazon.com/ecr/"><img src="https://img.shields.io/badge/Docker-ECR-2496ED?logo=docker&logoColor=white" alt="Docker ECR" height="80"></a>
   <a href="https://aws.amazon.com/ecs/"><img src="https://img.shields.io/badge/ECS-Fargate-FF9900?logo=amazonecs&logoColor=white" alt="ECS Fargate" height="80"></a>
 </p>
+
+> [!IMPORTANT]
+> This repository is the write-up and the screenshots. The Terraform, the Laravel application, and the workflows stay in a private repository.
+
+A vehicle-rental application on AWS. Terraform builds a two-AZ VPC. ECS Fargate runs behind an Application Load Balancer. Two GitHub Actions workflows gate delivery. TLS terminates on the load balancer. The tasks and RDS MySQL have no public address. Users reach the application only through the load balancer.
+
+Infrastructure is applied locally. GitHub Actions never plans or applies Terraform. The pipeline reads remote state, builds and scans the image, runs Flyway when SQL changes, and rolls the Fargate service.
 
 | Area | Detail |
 | --- | --- |
@@ -171,7 +171,7 @@ The private repository is laid out like this.
 
 ### Pull request — `open-pr.yml`
 
-PHP syntax, the PHPUnit unit suite, Gitleaks, Semgrep (an ERROR finding fails the job), Hadolint, and a Composer license check. Composer audit is reported and does not fail the job: Laravel 5.4 is end of life, so those findings would block every merge. The workflow does not call AWS and does not build an image.
+PHP syntax, the full PHPUnit suite (Unit and Feature) against MySQL, Composer audit, Gitleaks, Semgrep (ERROR and WARNING fail the job), Hadolint with no ignored rules, and a Composer license check. A known CVE from Composer audit fails the job. The workflow does not call AWS and does not build an image.
 
 <table>
   <tr>
@@ -190,7 +190,7 @@ PHP syntax, the PHPUnit unit suite, Gitleaks, Semgrep (an ERROR finding fails th
 
 ### Deploy — `deploy.yml`
 
-Runs on a merge to `main`, or on a manual workflow dispatch. The workflow runs `terraform init` and reads outputs. It does not apply. Trivy blocks the ECR push on a Critical finding that is not listed in `.trivyignore`. The ignored IDs are Laravel 5.4 issues this application cannot take. Flyway runs on a short-lived EC2 runner in the private data subnet, and only when SQL changed.
+Runs on a merge to `main`, or on a manual workflow dispatch. The workflow runs `terraform init` and reads outputs. It does not apply. Trivy blocks the ECR push on a Critical or High finding. Flyway runs on a short-lived EC2 runner in the private data subnet, and only when SQL changed.
 
 <table>
   <tr>
@@ -316,10 +316,10 @@ Screenshots from the last deployment. TLS terminates on the load balancer. The t
 | Photos | EFS `:2049` from the app security group only |
 | TLS | ACM on the ALB · HTTP 301 to HTTPS |
 | Secrets | Secrets Manager · OIDC · no AWS keys in GitHub |
-| Images | Immutable SHA tags · Trivy blocks unlisted Critical findings before push |
+| Images | Immutable SHA tags · Trivy blocks Critical and High findings before push |
 | Sessions | File sessions on the task (`SESSION_DRIVER=file`), not shared across tasks |
 | State | S3 encryption, versioning, public access blocked · DynamoDB lock |
-| Pull request | PHPUnit unit tests · Gitleaks · Semgrep · Hadolint · Composer license gate |
+| Pull request | PHPUnit Unit and Feature · Composer audit · Gitleaks · Semgrep · Hadolint · Composer license gate |
 
 ---
 
